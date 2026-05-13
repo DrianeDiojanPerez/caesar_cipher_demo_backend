@@ -11,6 +11,7 @@ primary_region = 'dfw'
     GO_VERSION = '1.26.3'
 
 [env]
+  APP_ENV = 'production'
   PORT = '8080'
 
 [http_service]

@@ -1,17 +1,27 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"os"
 
 	"github.com/DrianeDiojanPerez/caesar_cipher_demo_backend/internal/db"
 	"github.com/DrianeDiojanPerez/caesar_cipher_demo_backend/internal/handler"
 	"github.com/DrianeDiojanPerez/caesar_cipher_demo_backend/internal/repository"
+	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 )
 
 func main() {
+	// In local/dev, source variables from .env. In production (e.g. Fly),
+	// values come from real env / secrets and we skip the .env file.
+	if os.Getenv("APP_ENV") != "production" {
+		if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
+			log.Printf("warning: could not load .env: %v", err)
+		}
+	}
+
 	conn, err := db.Open()
 	if err != nil {
 		panic(err)
@@ -27,6 +37,7 @@ func main() {
 
 	userH := handler.NewUserHandler(userRepo, scoreboardRepo)
 	scoreboardH := handler.NewScoreboardHandler(scoreboardRepo)
+	adminH := handler.NewAdminHandler(userRepo, scoreboardRepo)
 	docsH := handler.NewDocsHandler()
 
 	e := echo.New()
@@ -53,6 +64,9 @@ func main() {
 	e.GET("/scoreboard/:user_id", scoreboardH.GetByUser)
 	e.POST("/scoreboard/:user_id/results", scoreboardH.AddResults)
 	e.POST("/scoreboard/:user_id/reset", scoreboardH.Reset)
+
+	// Admin
+	e.POST("/admin/reset-db", adminH.ResetDB)
 
 	port := os.Getenv("PORT")
 	if port == "" {

@@ -130,6 +130,11 @@ func (r *ScoreboardRepository) AddResults(userID int64, isCorrect bool, timeSeco
 	return current, nil
 }
 
+func (r *ScoreboardRepository) DeleteAll() error {
+	_, err := r.db.Exec(`DELETE FROM scoreboard`)
+	return err
+}
+
 func (r *ScoreboardRepository) Reset(userID int64) (*models.Scoreboard, error) {
 	res, err := r.db.Exec(`
 		UPDATE scoreboard SET

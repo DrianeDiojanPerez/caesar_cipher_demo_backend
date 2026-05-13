@@ -76,6 +76,11 @@ func (r *UserRepository) List() ([]models.User, error) {
 	return users, rows.Err()
 }
 
+func (r *UserRepository) DeleteAll() error {
+	_, err := r.db.Exec(`DELETE FROM users`)
+	return err
+}
+
 func (r *UserRepository) Delete(id int64) error {
 	res, err := r.db.Exec(`DELETE FROM users WHERE user_id = ?`, id)
 	if err != nil {

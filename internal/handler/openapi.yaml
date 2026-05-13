@@ -16,6 +16,7 @@ tags:
   - name: Health
   - name: Users
   - name: Scoreboard
+  - name: Admin
 
 paths:
   /:
@@ -137,7 +138,44 @@ paths:
               schema: { $ref: '#/components/schemas/Scoreboard' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /admin/reset-db:
+    post:
+      tags: [Admin]
+      summary: Drop all users and scoreboard rows
+      description: |
+        Deletes every row from `scoreboard` and `users`. Requires the
+        `X-Admin-Key` header to match the `RESET_DB_KEY` environment
+        variable on the server.
+      operationId: resetDB
+      security:
+        - AdminKey: []
+      responses:
+        '200':
+          description: Database reset
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: database reset }
+        '401':
+          description: Missing or invalid admin key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: RESET_DB_KEY is not configured on the server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
 components:
+  securitySchemes:
+    AdminKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+      description: Must match the server's `RESET_DB_KEY` env var.
   parameters:
     UserId:
       name: user_id
