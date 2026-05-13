@@ -9,6 +9,7 @@ type User struct {
 type Scoreboard struct {
 	ScoreID          int64   `json:"score_id"`
 	UserID           int64   `json:"user_id"`
+	Username         string  `json:"username"`
 	TotalQuestions   int     `json:"total_questions"`
 	TotalCorrect     int     `json:"total_correct"`
 	TotalWrong       int     `json:"total_wrong"`

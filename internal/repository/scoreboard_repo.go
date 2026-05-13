@@ -15,22 +15,26 @@ func NewScoreboardRepository(db *sql.DB) *ScoreboardRepository {
 }
 
 const scoreboardSelectCols = `
-    score_id,
-    user_id,
-    total_questions,
-    total_correct,
-    total_wrong,
-    COALESCE(total_time_seconds, 0) AS total_time_seconds,
-    COALESCE(avg_time_seconds,   0) AS avg_time_seconds,
-    total_points
+    s.score_id,
+    s.user_id,
+    u.username,
+    s.total_questions,
+    s.total_correct,
+    s.total_wrong,
+    COALESCE(s.total_time_seconds, 0) AS total_time_seconds,
+    COALESCE(s.avg_time_seconds,   0) AS avg_time_seconds,
+    s.total_points
 `
 
 func (r *ScoreboardRepository) GetByUserID(userID int64) (*models.Scoreboard, error) {
 	s := &models.Scoreboard{}
 	err := r.db.QueryRow(
-		`SELECT `+scoreboardSelectCols+` FROM scoreboard WHERE user_id = ?`,
+		`SELECT `+scoreboardSelectCols+`
+		 FROM scoreboard s
+		 JOIN users u ON u.user_id = s.user_id
+		 WHERE s.user_id = ?`,
 		userID,
-	).Scan(&s.ScoreID, &s.UserID, &s.TotalQuestions, &s.TotalCorrect, &s.TotalWrong,
+	).Scan(&s.ScoreID, &s.UserID, &s.Username, &s.TotalQuestions, &s.TotalCorrect, &s.TotalWrong,
 		&s.TotalTimeSeconds, &s.AvgTimeSeconds, &s.TotalPoints)
 	if err != nil {
 		return nil, err
@@ -41,8 +45,9 @@ func (r *ScoreboardRepository) GetByUserID(userID int64) (*models.Scoreboard, er
 func (r *ScoreboardRepository) Top(limit int) ([]models.Scoreboard, error) {
 	rows, err := r.db.Query(
 		`SELECT `+scoreboardSelectCols+`
-		 FROM scoreboard
-		 ORDER BY total_points DESC, avg_time_seconds ASC
+		 FROM scoreboard s
+		 JOIN users u ON u.user_id = s.user_id
+		 ORDER BY s.total_points DESC, s.avg_time_seconds ASC
 		 LIMIT ?`,
 		limit,
 	)
@@ -54,7 +59,7 @@ func (r *ScoreboardRepository) Top(limit int) ([]models.Scoreboard, error) {
 	out := []models.Scoreboard{}
 	for rows.Next() {
 		var s models.Scoreboard
-		if err := rows.Scan(&s.ScoreID, &s.UserID, &s.TotalQuestions, &s.TotalCorrect, &s.TotalWrong,
+		if err := rows.Scan(&s.ScoreID, &s.UserID, &s.Username, &s.TotalQuestions, &s.TotalCorrect, &s.TotalWrong,
 			&s.TotalTimeSeconds, &s.AvgTimeSeconds, &s.TotalPoints); err != nil {
 			return nil, err
 		}
@@ -87,9 +92,12 @@ func (r *ScoreboardRepository) AddResults(userID int64, isCorrect bool, timeSeco
 
 	current := &models.Scoreboard{}
 	err = tx.QueryRow(
-		`SELECT `+scoreboardSelectCols+` FROM scoreboard WHERE user_id = ?`,
+		`SELECT `+scoreboardSelectCols+`
+		 FROM scoreboard s
+		 JOIN users u ON u.user_id = s.user_id
+		 WHERE s.user_id = ?`,
 		userID,
-	).Scan(&current.ScoreID, &current.UserID, &current.TotalQuestions, &current.TotalCorrect, &current.TotalWrong,
+	).Scan(&current.ScoreID, &current.UserID, &current.Username, &current.TotalQuestions, &current.TotalCorrect, &current.TotalWrong,
 		&current.TotalTimeSeconds, &current.AvgTimeSeconds, &current.TotalPoints)
 	if err != nil {
 		return nil, err

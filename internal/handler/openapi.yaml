@@ -214,6 +214,7 @@ components:
       properties:
         score_id:           { type: integer, format: int64 }
         user_id:            { type: integer, format: int64 }
+        username:           { type: string, example: alice }
         total_questions:    { type: integer, example: 3 }
         total_correct:      { type: integer, example: 2 }
         total_wrong:        { type: integer, example: 1 }
