@@ -1,0 +1,218 @@
+openapi: 3.1.0
+info:
+  title: caesar_cipher_demo_backend
+  description: |
+    Quiz API for a Caesar-cipher game. Users register, answer questions,
+    and accumulate a scoreboard of correct/wrong totals, time spent,
+    and points.
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+    description: Local
+  - url: https://caesar-cipher-demo-backend.fly.dev
+    description: Fly.io
+
+tags:
+  - name: Health
+  - name: Users
+  - name: Scoreboard
+
+paths:
+  /:
+    get:
+      tags: [Health]
+      summary: Health check
+      operationId: health
+      responses:
+        '200':
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /users:
+    post:
+      tags: [Users]
+      summary: Create a user
+      description: Server generates `user_id` and a UUID `unique_id`. A zero scoreboard row is initialized for the user.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Username already exists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /scoreboard:
+    get:
+      tags: [Scoreboard]
+      summary: Leaderboard
+      description: Sorted by `total_points` DESC, then `avg_time_seconds` ASC (faster avg wins ties).
+      operationId: listScoreboard
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Scoreboard' }
+
+  /scoreboard/{user_id}:
+    get:
+      tags: [Scoreboard]
+      summary: Get one user's scoreboard
+      operationId: getUserScoreboard
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scoreboard' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /scoreboard/{user_id}/results:
+    post:
+      tags: [Scoreboard]
+      summary: Add a single answer to the user's totals
+      description: |
+        Reads the current scoreboard, applies the answer, writes it back
+        in one transaction. `points` is only added when `is_correct` is
+        `true`; on wrong answers the field is ignored. `avg_time_seconds`
+        is recomputed from the new running totals.
+      operationId: addResults
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddResultsRequest' }
+      responses:
+        '200':
+          description: Updated scoreboard
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scoreboard' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /scoreboard/{user_id}/reset:
+    post:
+      tags: [Scoreboard]
+      summary: Zero out a user's scoreboard
+      operationId: resetScoreboard
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Reset scoreboard
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scoreboard' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:  { type: string, example: ok }
+        message: { type: string, example: caesar cipher demo API }
+
+    CreateUserRequest:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          example: alice
+
+    User:
+      type: object
+      properties:
+        user_id:   { type: integer, format: int64, example: 1 }
+        unique_id: { type: string, format: uuid }
+        username:  { type: string, example: alice }
+
+    Scoreboard:
+      type: object
+      properties:
+        score_id:           { type: integer, format: int64 }
+        user_id:            { type: integer, format: int64 }
+        total_questions:    { type: integer, example: 3 }
+        total_correct:      { type: integer, example: 2 }
+        total_wrong:        { type: integer, example: 1 }
+        total_time_seconds: { type: number, format: double, example: 11.0 }
+        avg_time_seconds:   { type: number, format: double, example: 3.6666 }
+        total_points:       { type: integer, example: 25 }
+
+    AddResultsRequest:
+      type: object
+      required: [is_correct, time_seconds]
+      properties:
+        is_correct:
+          type: boolean
+        time_seconds:
+          type: number
+          format: double
+          minimum: 0
+          example: 3.5
+        points:
+          type: integer
+          minimum: 0
+          description: Only counted when `is_correct` is true.
+          example: 10
+
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+
+  responses:
+    BadRequest:
+      description: Invalid request body or parameters
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

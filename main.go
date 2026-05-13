@@ -27,6 +27,7 @@ func main() {
 
 	userH := handler.NewUserHandler(userRepo, scoreboardRepo)
 	scoreboardH := handler.NewScoreboardHandler(scoreboardRepo)
+	docsH := handler.NewDocsHandler()
 
 	e := echo.New()
 	e.Use(middleware.RequestLogger())
@@ -39,6 +40,10 @@ func main() {
 			"message": "caesar cipher demo API",
 		})
 	})
+
+	// API docs (Scalar viewer + OpenAPI spec)
+	e.GET("/docs", docsH.UI)
+	e.GET("/openapi.yaml", docsH.Spec)
 
 	// Users
 	e.POST("/users", userH.Create)
